@@ -3,14 +3,77 @@
  * 调整平衡性时只需修改此文件
  */
 export const GAME_CONFIG = {
+  // ── 游戏难度 ──
+  difficulties: {
+    easy: {
+      label: '轻松模式',
+      icon: '🌱',
+      description: '资金充裕，事件温和，适合新手体验剧情',
+      moneyMultiplier: 1.5,
+      eventMultiplier: 0.6,
+      trainingMultiplier: 1.2,
+      costMultiplier: 0.8,
+      debutThreshold: 52,
+    },
+    normal: {
+      label: '标准模式',
+      icon: '⭐',
+      description: '平衡的游戏体验，适合大多数玩家',
+      moneyMultiplier: 1,
+      eventMultiplier: 1,
+      trainingMultiplier: 1,
+      costMultiplier: 1,
+      debutThreshold: 58,
+    },
+    hard: {
+      label: '挑战模式',
+      icon: '🔥',
+      description: '资金紧张，事件频发，适合追求难度的玩家',
+      moneyMultiplier: 0.6,
+      eventMultiplier: 1.5,
+      trainingMultiplier: 0.85,
+      costMultiplier: 1.2,
+      debutThreshold: 65,
+    },
+  },
+
+  // ── 资源偏好 ──
+  preferences: {
+    balanced: {
+      label: '均衡发展',
+      icon: '⚖️',
+      description: '各项资源平均分配，稳扎稳打',
+      bonus: {},
+    },
+    wealthy: {
+      label: '资金充裕',
+      icon: '💰',
+      description: '初始资金 +50%，但练习生初始属性 -10%',
+      bonus: { money: 1.5, statPenalty: 0.9 },
+    },
+    talented: {
+      label: '练习生优质',
+      icon: '🌟',
+      description: '练习生初始属性 +15%，但初始资金 -30%',
+      bonus: { money: 0.7, statBonus: 1.15 },
+    },
+    popular: {
+      label: '粉丝基础',
+      icon: '📣',
+      description: '初始粉丝 +200%，但训练费用 +20%',
+      bonus: { fans: 3, costBonus: 1.2 },
+    },
+  },
+
   // ── 胜利 / 失败条件 ──
   victory: {
     targetGroups: 3,        // 需培养出道组合数
     totalDays: 1095,        // 3 年（天）
     requirePositiveProfit: true,
+    description: '三年内培养 3 个出道组合，并让事务所实现盈利！',
   },
 
-  // ── 初始资源 ──
+  // ── 初始资源（基础值，会被难度和偏好修正） ──
   initial: {
     money: 80000,
     fans: 200,

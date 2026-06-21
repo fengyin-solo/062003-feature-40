@@ -26,8 +26,8 @@ export function useGame() {
     state.value ? state.value.trainees.filter((t) => t.status !== 'left') : []
   )
 
-  function startNewGame(slotIndex) {
-    state.value = createInitialGameState()
+  function startNewGame(slotIndex, config = {}) {
+    state.value = createInitialGameState(config)
     currentSlot.value = slotIndex
     screen.value = 'game'
     autoSave()

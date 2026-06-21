@@ -2,7 +2,7 @@
   <div class="save-manager">
     <div class="save-header">
       <h1>✨ 偶像养成事务所</h1>
-      <p class="subtitle">三年内培养 3 个出道组合，让事务所盈利为正！</p>
+      <p class="subtitle">{{ config.victory.description }}</p>
       <button class="theme-btn" @click="$emit('toggle-theme')">
         {{ theme === 'light' ? '🌙' : '☀️' }}
       </button>
@@ -42,7 +42,7 @@
         <li>出道后可发行单曲赚取收入，支撑事务所运营</li>
         <li>练习生间有默契/竞争关系，影响训练效果</li>
         <li>随机事件需及时应对：挖角、生病、负面新闻等</li>
-        <li>目标：{{ config.victory.targetGroups }} 个出道组合 + 盈利为正</li>
+        <li>目标：{{ config.victory.targetGroups }} 个出道组合 + 盈利为正（{{ Math.floor(config.victory.totalDays / 365) }}年期限）</li>
       </ul>
     </div>
   </div>

@@ -28,18 +28,27 @@
     @resolve-poaching="handlePoaching"
     @release-single="onReleaseSingle"
   />
+  <NewGameModal
+    v-if="showNewGameModal"
+    :slot-index="pendingSlotIndex"
+    @close="closeNewGameModal"
+    @confirm="confirmNewGame"
+  />
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import SaveManager from './components/SaveManager.vue'
 import GameView from './components/GameView.vue'
+import NewGameModal from './components/NewGameModal.vue'
 import { useTheme } from './composables/useTheme'
 import { useGame } from './composables/useGame'
 import { loadAllSaves, deleteSlot } from './utils/storage'
 
 const { theme, toggleTheme } = useTheme()
 const slots = ref([])
+const showNewGameModal = ref(false)
+const pendingSlotIndex = ref(null)
 
 const {
   state,
@@ -71,7 +80,18 @@ function refreshSlots() {
 }
 
 function onNew(i) {
-  startNewGame(i)
+  pendingSlotIndex.value = i
+  showNewGameModal.value = true
+}
+
+function closeNewGameModal() {
+  showNewGameModal.value = false
+  pendingSlotIndex.value = null
+}
+
+function confirmNewGame(slotIndex, config) {
+  startNewGame(slotIndex, config)
+  closeNewGameModal()
   refreshSlots()
 }
 

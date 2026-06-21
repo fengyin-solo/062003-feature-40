@@ -3,34 +3,58 @@ import { randInt, randFloat, pickRandom, weightedPick, clamp, pairKey } from './
 
 const CFG = GAME_CONFIG
 
-export function createInitialGameState() {
+export function createInitialGameState(config = {}) {
+  const { difficulty = 'normal', preference = 'balanced' } = config
+  const diffCfg = CFG.difficulties[difficulty] || CFG.difficulties.normal
+  const prefCfg = CFG.preferences[preference] || CFG.preferences.balanced
+
+  let money = CFG.initial.money * diffCfg.moneyMultiplier
+  let fans = CFG.initial.fans
+  let statMultiplier = 1
+
+  if (prefCfg.bonus.money) money *= prefCfg.bonus.money
+  if (prefCfg.bonus.fans) fans *= prefCfg.bonus.fans
+  if (prefCfg.bonus.statBonus) statMultiplier *= prefCfg.bonus.statBonus
+  if (prefCfg.bonus.statPenalty) statMultiplier *= prefCfg.bonus.statPenalty
+
   const names = [...CFG.names].sort(() => Math.random() - 0.5)
   const trainees = []
   for (let i = 0; i < CFG.initial.traineeCount; i++) {
-    trainees.push(createTrainee(names[i], i))
+    trainees.push(createTrainee(names[i], i, statMultiplier))
   }
+
+  const debutThreshold = diffCfg.debutThreshold
+
+  const logText = `事务所成立！${diffCfg.icon} ${diffCfg.label} · ${prefCfg.icon} ${prefCfg.label}。五位练习生已就位，三年征途正式开始。`
+
   return {
     day: 1,
-    money: CFG.initial.money,
-    fans: CFG.initial.fans,
+    money: Math.round(money),
+    fans: Math.round(fans),
     totalRevenue: 0,
     totalExpenses: 0,
     trainees,
     groups: [],
     relationships: initRelationships(trainees),
     schedule: {},
-    logs: [{ day: 1, text: '事务所成立！五位练习生已就位，三年征途正式开始。' }],
+    logs: [{ day: 1, text: logText }],
     pendingEvent: null,
     pendingRating: false,
     gameStatus: 'playing',
     lastSingleDay: {},
+    difficulty,
+    preference,
+    debutThreshold,
+    difficultyConfig: diffCfg,
+    preferenceConfig: prefCfg,
   }
 }
 
-function createTrainee(name, index) {
+function createTrainee(name, index, statMultiplier = 1) {
   const stats = {}
   for (const key of CFG.stats) {
-    stats[key] = randInt(CFG.initial.statMin, CFG.initial.statMax)
+    const base = randInt(CFG.initial.statMin, CFG.initial.statMax)
+    stats[key] = Math.round(clamp(base * statMultiplier, 10, 95))
   }
   return {
     id: `t${index}_${Date.now()}`,
@@ -145,6 +169,12 @@ export function processDay(state) {
   const trainees = state.trainees.map((t) => ({ ...t, stats: { ...t.stats } }))
   const schedule = state.schedule
 
+  const diffCfg = state.difficultyConfig || CFG.difficulties.normal
+  const prefCfg = state.preferenceConfig || CFG.preferences.balanced
+  const costMultiplier = diffCfg.costMultiplier * (prefCfg.bonus.costBonus || 1)
+  const trainingMultiplier = diffCfg.trainingMultiplier
+  const eventMultiplier = diffCfg.eventMultiplier
+
   const activityGroups = {}
   for (const [traineeId, activity] of Object.entries(schedule)) {
     if (!activityGroups[activity]) activityGroups[activity] = []
@@ -177,15 +207,17 @@ export function processDay(state) {
     const activity = CFG.activities[activityKey]
     if (!activity) continue
 
-    money -= activity.moneyCost
-    totalExpenses += activity.moneyCost
+    const actualCost = Math.round(activity.moneyCost * costMultiplier)
+    money -= actualCost
+    totalExpenses += actualCost
 
     const partners = (activityGroups[activityKey] || [])
       .filter((id) => id !== trainee.id)
       .map((id) => trainees.find((t) => t.id === id))
       .filter(Boolean)
 
-    const mult = getTrainingMultiplier(trainee, partners, relationships)
+    const baseMult = getTrainingMultiplier(trainee, partners, relationships)
+    const mult = baseMult * trainingMultiplier
 
     if (activity.requiresTraining && trainee.stress >= CFG.thresholds.stressBreakdown) {
       logs.push({ day: state.day, text: `${trainee.name} 压力过大，无法集中精力训练。` })
@@ -256,11 +288,12 @@ export function processDay(state) {
     }
   }
 
-  const dailyCost =
+  const dailyCostBase =
     CFG.dailyCosts.baseOperatingCost +
     trainees.filter((t) => t.status === 'trainee').length * CFG.dailyCosts.perTraineeCost +
     trainees.filter((t) => t.status === 'debuted').length * CFG.dailyCosts.perDebutedCost +
     state.groups.length * CFG.dailyCosts.perGroupCost
+  const dailyCost = Math.round(dailyCostBase * costMultiplier)
 
   money -= dailyCost
   totalExpenses += dailyCost
@@ -269,7 +302,7 @@ export function processDay(state) {
   const pendingRating = state.day % CFG.rating.interval === 0
 
   let pendingEvent = null
-  if (Math.random() < CFG.events.dailyChance) {
+  if (Math.random() < CFG.events.dailyChance * eventMultiplier) {
     pendingEvent = generateRandomEvent(trainees, state.day)
     if (pendingEvent.type === 'fan_surge') {
       fans += pendingEvent.fansGain
@@ -424,10 +457,11 @@ export function debutGroup(state, memberIds, groupName) {
     return { success: false, message: `出道人数需在 ${CFG.rating.minGroupSize}-${CFG.rating.maxGroupSize} 人之间` }
   }
 
+  const threshold = state.debutThreshold || CFG.rating.debutScoreThreshold
   for (const m of members) {
     if (m.status !== 'trainee') return { success: false, message: `${m.name} 无法出道` }
-    if (calcTraineeScore(m) < CFG.rating.debutScoreThreshold) {
-      return { success: false, message: `${m.name} 综合评分未达标（需 ≥${CFG.rating.debutScoreThreshold}）` }
+    if (calcTraineeScore(m) < threshold) {
+      return { success: false, message: `${m.name} 综合评分未达标（需 ≥${threshold}）` }
     }
   }
 
@@ -546,12 +580,13 @@ export function releaseSingle(state, groupId) {
 }
 
 export function getRatingResults(state) {
+  const threshold = state.debutThreshold || CFG.rating.debutScoreThreshold
   return getActiveTrainees(state)
     .filter((t) => t.status === 'trainee')
     .map((t) => ({
       ...t,
       score: calcTraineeScore(t),
-      canDebut: calcTraineeScore(t) >= CFG.rating.debutScoreThreshold,
+      canDebut: calcTraineeScore(t) >= threshold,
     }))
     .sort((a, b) => b.score - a.score)
 }

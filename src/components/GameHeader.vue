@@ -4,6 +4,9 @@
       <button class="btn ghost" @click="$emit('back')">← 存档</button>
       <h2>第 {{ state.day }} 天</h2>
       <span class="days-left">剩余 {{ daysLeft }} 天</span>
+      <span v-if="state.difficultyConfig" class="game-config-badge">
+        {{ state.difficultyConfig.icon }} {{ state.difficultyConfig.label }} · {{ state.preferenceConfig.icon }} {{ state.preferenceConfig.label }}
+      </span>
     </div>
     <div class="header-stats">
       <div class="stat-item">
@@ -72,6 +75,15 @@ const targetGroups = GAME_CONFIG.victory.targetGroups
 .days-left {
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.game-config-badge {
+  font-size: 0.8rem;
+  padding: 0.2rem 0.6rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 20px;
+  font-weight: 500;
 }
 
 .header-stats {
